@@ -1,0 +1,5 @@
+{
+  "name": "Gadhwal Weather",
+  "description": "Real-time weather dashboard for the Gadhwal region and beyond, powered by Gemini AI.",
+  "requestFramePermissions": ["geolocation"]
+}
