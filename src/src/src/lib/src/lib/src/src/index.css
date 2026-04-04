@@ -1,0 +1,38 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Outfit", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Outfit", sans-serif;
+  
+  --color-weather-sunny: #f59e0b;
+  --color-weather-cloudy: #64748b;
+  --color-weather-rainy: #3b82f6;
+  --color-weather-night: #1e293b;
+}
+
+@layer base {
+  body {
+    @apply bg-slate-950 text-slate-50 antialiased;
+  }
+}
+
+.glass-card {
+  @apply bg-white/10 backdrop-blur-md border border-white/20 rounded-3xl;
+}
+
+.weather-gradient-sunny {
+  background: linear-gradient(to bottom right, #fbbf24, #f59e0b, #d97706);
+}
+
+.weather-gradient-cloudy {
+  background: linear-gradient(to bottom right, #94a3b8, #64748b, #475569);
+}
+
+.weather-gradient-rainy {
+  background: linear-gradient(to bottom right, #60a5fa, #3b82f6, #2563eb);
+}
+
+.weather-gradient-night {
+  background: linear-gradient(to bottom right, #334155, #1e293b, #0f172a);
+}
