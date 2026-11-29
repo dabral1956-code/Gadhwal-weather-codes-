@@ -161,6 +161,42 @@ export default function App() {
     }
   };
 
+  const handleUseMyLocation = () => {
+    setError(null);
+    setSearch("");
+
+    if (!("geolocation" in navigator)) {
+      setError("This browser does not support location detection. Search your area by name instead.");
+      return;
+    }
+
+    setLoading(true);
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        fetchWeather(
+          "Current Location",
+          position.coords.latitude,
+          position.coords.longitude,
+        );
+      },
+      (locationError) => {
+        setLoading(false);
+        if (locationError.code === locationError.PERMISSION_DENIED) {
+          setError("Location permission is blocked. Allow location access for this website in Chrome settings, then try again.");
+        } else if (locationError.code === locationError.TIMEOUT) {
+          setError("Finding your location took too long. Please try again or search your area by name.");
+        } else {
+          setError("Your location could not be detected. Turn on device location and try again.");
+        }
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 15000,
+        maximumAge: 0,
+      },
+    );
+  };
+
   const getGradientClass = () => {
     if (!weather) return 'weather-gradient-night';
     const cond = weather.condition.toLowerCase();
@@ -190,23 +226,37 @@ export default function App() {
             </div>
           </motion.div>
 
-          <form onSubmit={handleSearch} className="relative group w-full md:w-96">
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search city..."
-              className="w-full bg-white/10 backdrop-blur-xl border border-white/20 rounded-2xl py-3 pl-12 pr-4 outline-none focus:ring-2 focus:ring-white/30 transition-all placeholder:text-white/40"
-            />
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-white/40 group-focus-within:text-white transition-colors" />
-            <button 
-              type="submit" 
+          <div className="flex w-full md:w-auto flex-col sm:flex-row items-stretch gap-3">
+            <form onSubmit={handleSearch} className="relative group w-full md:w-96">
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search city..."
+                className="w-full bg-white/10 backdrop-blur-xl border border-white/20 rounded-2xl py-3 pl-12 pr-4 outline-none focus:ring-2 focus:ring-white/30 transition-all placeholder:text-white/40"
+              />
+              <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-white/40 group-focus-within:text-white transition-colors" />
+              <button
+                type="submit"
+                disabled={loading}
+                aria-label="Search weather"
+                title="Search weather"
+                className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 bg-white/20 rounded-xl hover:bg-white/30 transition-colors disabled:opacity-50"
+              >
+                {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
+              </button>
+            </form>
+            <button
+              type="button"
+              onClick={handleUseMyLocation}
               disabled={loading}
-              className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 bg-white/20 rounded-xl hover:bg-white/30 transition-colors disabled:opacity-50"
+              className="inline-flex items-center justify-center gap-2 rounded-2xl border border-white/20 bg-white/10 px-4 py-3 font-medium text-white hover:bg-white/20 transition-colors disabled:opacity-50 whitespace-nowrap"
+              title="Use current GPS location"
             >
-              {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
+              <MapPin className="w-5 h-5" />
+              <span>{loading ? "Loading..." : "Use my location"}</span>
             </button>
-          </form>
+          </div>
         </div>
 
         <AnimatePresence mode="wait">
