@@ -9,7 +9,8 @@ import {
   MapPin, 
   Wind, 
   Droplets, 
-  Sun, 
+  Sun,
+  Moon, 
   Cloud, 
   CloudRain, 
   CloudLightning, 
@@ -30,6 +31,7 @@ import { format } from 'date-fns';
 
 const WeatherIcon = ({ condition, className }: { condition: string; className?: string }) => {
   const cond = condition.toLowerCase();
+  if (cond.includes('night')) return <Moon className={cn("text-slate-200", className)} />;
   if (cond.includes('sunny') || cond.includes('clear')) return <Sun className={cn("text-amber-400", className)} />;
   if (cond.includes('partly cloudy')) return <div className="relative"><Sun className="absolute -top-1 -right-1 w-1/2 h-1/2 text-amber-400" /><Cloud className={cn("text-slate-400", className)} /></div>;
   if (cond.includes('cloudy')) return <Cloud className={cn("text-slate-400", className)} />;
@@ -162,6 +164,7 @@ export default function App() {
   const getGradientClass = () => {
     if (!weather) return 'weather-gradient-night';
     const cond = weather.condition.toLowerCase();
+    if (cond.includes('night')) return 'weather-gradient-night';
     if (cond.includes('sunny') || cond.includes('clear')) return 'weather-gradient-sunny';
     if (cond.includes('rain') || cond.includes('storm')) return 'weather-gradient-rainy';
     if (cond.includes('cloudy')) return 'weather-gradient-cloudy';
