@@ -29,6 +29,60 @@ async function fetchJson(url: string): Promise<any> {
   return data;
 }
 
+
+// Resolve the browser's GPS coordinates to the nearest mapped locality.
+// If reverse geocoding is unavailable or the exact locality is not mapped,
+// the app still uses the coordinates for the weather forecast.
+const locationNameCache = new Map<string, string>();
+
+async function reverseGeocode(latitude: number, longitude: number): Promise<string | undefined> {
+  const cacheKey = `${latitude.toFixed(3)},${longitude.toFixed(3)}`;
+  const cached = locationNameCache.get(cacheKey);
+  if (cached) return cached;
+
+  try {
+    const url = new URL("https://nominatim.openstreetmap.org/reverse");
+    url.search = new URLSearchParams({
+      lat: String(latitude),
+      lon: String(longitude),
+      format: "jsonv2",
+      zoom: "10",
+      addressdetails: "1",
+    }).toString();
+
+    const response = await fetch(url.toString(), {
+      headers: {
+        "User-Agent": "GadhwalWeather/1.0 (https://github.com/dabral1956-code/Gadhwal-weather-codes-)",
+        "Accept-Language": "en",
+      },
+    });
+    if (!response.ok) return undefined;
+    const result = await response.json();
+    const address = result?.address ?? {};
+    const locality =
+      address.village ||
+      address.hamlet ||
+      address.town ||
+      address.city ||
+      address.municipality ||
+      address.suburb ||
+      address.neighbourhood ||
+      result?.name;
+    if (typeof locality !== "string" || !locality.trim()) return undefined;
+
+    const district = address.state_district || address.county;
+    const state = address.state;
+    const country = address.country;
+    const label = [locality, district, state, country]
+      .filter((part, index, all) => typeof part === "string" && part.length > 0 && all.indexOf(part) === index)
+      .join(", ");
+    locationNameCache.set(cacheKey, label);
+    return label;
+  } catch {
+    return undefined;
+  }
+}
+
 export default async function handler(req: any, res: any) {
   if (req.method !== "GET") {
     return res.status(405).json({ error: "Method not allowed." });
@@ -57,6 +111,8 @@ export default async function handler(req: any, res: any) {
     if (hasCoordinates) {
       latitude = latInput as number;
       longitude = lonInput as number;
+      displayLocation =
+        (await reverseGeocode(latitude, longitude)) || requestedLocation;
     } else {
       const geocodeUrl = new URL("https://geocoding-api.open-meteo.com/v1/search");
       geocodeUrl.search = new URLSearchParams({
