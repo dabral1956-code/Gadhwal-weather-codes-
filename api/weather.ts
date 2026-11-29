@@ -159,7 +159,11 @@ export default async function handler(req: any, res: any) {
       throw new Error("The weather provider returned incomplete data.");
     }
 
-    const condition = getCondition(Number(current.weather_code));
+    const currentCode = Number(current.weather_code);
+    const condition =
+      Number(current.is_day) === 0 && [0, 1].includes(currentCode)
+        ? "Clear Night"
+        : getCondition(currentCode);
     const temperature = Number(current.temperature_2m);
     const high = Number(daily.temperature_2m_max?.[0] ?? temperature);
     const low = Number(daily.temperature_2m_min?.[0] ?? temperature);
