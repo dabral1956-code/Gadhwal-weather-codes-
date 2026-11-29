@@ -120,19 +120,13 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    // Default to London or user location
-    if ("geolocation" in navigator) {
-      navigator.geolocation.getCurrentPosition(
-        (position) => {
-          fetchWeather("Current Location", position.coords.latitude, position.coords.longitude);
-        },
-        () => {
-          fetchWeather("Pauri Garhwal");
-        }
-      );
-    } else {
-      fetchWeather("Pauri Garhwal");
-    }
+    // Default the dashboard to the user's requested local area.
+    // These coordinates are an approximate point in Kaudia Range, Tehri Garhwal.
+    fetchWeather(
+      "Kaudia Range, Tehri Garhwal, Uttarakhand, India",
+      30.411923,
+      78.343227,
+    );
   }, [fetchWeather]);
 
   const handleSearch = (e: React.FormEvent) => {
