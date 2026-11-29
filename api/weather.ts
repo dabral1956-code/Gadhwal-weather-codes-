@@ -111,8 +111,12 @@ export default async function handler(req: any, res: any) {
     if (hasCoordinates) {
       latitude = latInput as number;
       longitude = lonInput as number;
+      // When the app sends a known locality label with coordinates, keep that
+      // label instead of replacing it with a possibly broader reverse-geocoded name.
       displayLocation =
-        (await reverseGeocode(latitude, longitude)) || requestedLocation;
+        requestedLocation.toLowerCase() === "current location"
+          ? (await reverseGeocode(latitude, longitude)) || requestedLocation
+          : requestedLocation;
     } else {
       const geocodeUrl = new URL("https://geocoding-api.open-meteo.com/v1/search");
       geocodeUrl.search = new URLSearchParams({
