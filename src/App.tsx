@@ -305,7 +305,7 @@ export default function App() {
 
         <footer className="pt-12 pb-8 text-center">
           <p className="text-xs text-white/30 font-medium uppercase tracking-[0.3em]">
-            Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noreferrer" className="underline underline-offset-4 hover:text-white/60">Open-Meteo</a>
+            Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noreferrer" className="underline underline-offset-4 hover:text-white/60">Open-Meteo</a> · Location names © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="underline underline-offset-4 hover:text-white/60">OpenStreetMap contributors</a>
           </p>
         </footer>
       </div>
