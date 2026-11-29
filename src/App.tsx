@@ -120,12 +120,35 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    // Default the dashboard to the user's requested local area.
-    // These coordinates are an approximate point in Kaudia Range, Tehri Garhwal.
-    fetchWeather(
-      "Kaudia Range, Tehri Garhwal, Uttarakhand, India",
-      30.411923,
-      78.343227,
+    const useKaudiaFallback = () => {
+      fetchWeather(
+        "Kaudia Range, Tehri Garhwal, Uttarakhand, India",
+        30.411923,
+        78.343227,
+      );
+    };
+
+    if (!("geolocation" in navigator)) {
+      useKaudiaFallback();
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        fetchWeather(
+          "Current Location",
+          position.coords.latitude,
+          position.coords.longitude,
+        );
+      },
+      () => {
+        useKaudiaFallback();
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 10000,
+        maximumAge: 300000,
+      },
     );
   }, [fetchWeather]);
 
