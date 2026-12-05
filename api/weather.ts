@@ -30,6 +30,55 @@ async function fetchJson(url: string): Promise<any> {
 }
 
 
+// Best-effort burst limiter for each warm serverless instance.
+// For strong global limits across all Vercel instances, add a shared rate-limit
+// service or deploy a managed WAF/rate-limit rule as well.
+const requestTimesByClient = new Map<string, number[]>();
+const RATE_LIMIT_WINDOW_MS = 60_000;
+const RATE_LIMIT_MAX_REQUESTS = 60;
+
+function getClientKey(req: any): string {
+  const realIp = req.headers?.["x-real-ip"];
+  if (typeof realIp === "string" && realIp.trim()) {
+    return realIp.trim().slice(0, 100);
+  }
+
+  const forwarded = req.headers?.["x-forwarded-for"];
+  if (typeof forwarded === "string" && forwarded.trim()) {
+    // The platform appends the connecting address to this list.
+    const parts = forwarded.split(",").map((part: string) => part.trim()).filter(Boolean);
+    const lastIp = parts[parts.length - 1];
+    if (lastIp) return lastIp.slice(0, 100);
+  }
+  return "unknown-client";
+}
+
+function isRateLimited(clientKey: string, now = Date.now()): boolean {
+  const recent = (requestTimesByClient.get(clientKey) ?? [])
+    .filter((timestamp) => now - timestamp < RATE_LIMIT_WINDOW_MS);
+
+  if (recent.length >= RATE_LIMIT_MAX_REQUESTS) {
+    requestTimesByClient.set(clientKey, recent);
+    return true;
+  }
+
+  recent.push(now);
+  requestTimesByClient.set(clientKey, recent);
+
+  // Keep the in-memory map bounded on long-lived instances.
+  if (requestTimesByClient.size > 5000) {
+    for (const [key, timestamps] of requestTimesByClient) {
+      if (!timestamps.some((timestamp) => now - timestamp < RATE_LIMIT_WINDOW_MS)) {
+        requestTimesByClient.delete(key);
+      }
+      if (requestTimesByClient.size <= 4000) break;
+    }
+  }
+
+  return false;
+}
+
+
 // Resolve the browser's GPS coordinates to the nearest mapped locality.
 // If reverse geocoding is unavailable or the exact locality is not mapped,
 // the app still uses the coordinates for the weather forecast.
@@ -84,8 +133,21 @@ async function reverseGeocode(latitude: number, longitude: number): Promise<stri
 }
 
 export default async function handler(req: any, res: any) {
+  // Do not cache requests because the query may contain precise location coordinates.
+  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Referrer-Policy", "no-referrer");
+
   if (req.method !== "GET") {
+    res.setHeader("Allow", "GET");
     return res.status(405).json({ error: "Method not allowed." });
+  }
+
+  if (isRateLimited(getClientKey(req))) {
+    res.setHeader("Retry-After", "60");
+    return res.status(429).json({
+      error: "Too many weather requests. Please wait a minute and try again.",
+    });
   }
 
   const requestedLocation = getString(req.query?.location)?.trim();
@@ -101,6 +163,28 @@ export default async function handler(req: any, res: any) {
 
   if (!requestedLocation) {
     return res.status(400).json({ error: "Please enter a city or location." });
+  }
+
+  if (
+    requestedLocation.length > 120 ||
+    /[\\u0000-\\u001F<>]/.test(requestedLocation)
+  ) {
+    return res.status(400).json({
+      error: "Location must be under 120 characters and cannot contain control characters.",
+    });
+  }
+
+  const hasAnyCoordinates = latString !== undefined || lonString !== undefined;
+  if (
+    hasAnyCoordinates &&
+    (!Number.isFinite(latInput) ||
+      !Number.isFinite(lonInput) ||
+      (latInput as number) < -90 ||
+      (latInput as number) > 90 ||
+      (lonInput as number) < -180 ||
+      (lonInput as number) > 180)
+  ) {
+    return res.status(400).json({ error: "Invalid location coordinates." });
   }
 
   try {
