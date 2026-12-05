@@ -5,9 +5,11 @@ function getString(value: unknown): string | undefined {
 }
 
 function getCondition(code: number): string {
-  if (code === 0 || code === 1) return "Sunny";
+  if (code === 0) return "Sunny";
+  if (code === 1) return "Mostly Clear";
   if (code === 2) return "Partly Cloudy";
-  if (code === 3 || code === 45 || code === 48) return "Cloudy";
+  if (code === 3) return "Cloudy";
+  if (code === 45 || code === 48) return "Foggy";
   if ([51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82].includes(code)) return "Rainy";
   if ([71, 73, 75, 77, 85, 86].includes(code)) return "Snowy";
   if ([95, 96, 99].includes(code)) return "Stormy";
@@ -232,7 +234,7 @@ export default async function handler(req: any, res: any) {
       latitude: String(latitude),
       longitude: String(longitude),
       current: "temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m,visibility",
-      daily: "weather_code,temperature_2m_max,temperature_2m_min,uv_index_max",
+      daily: "weather_code,temperature_2m_max,temperature_2m_min,uv_index_max,precipitation_probability_max,sunrise,sunset",
       forecast_days: "5",
       timezone: "auto",
     }).toString();
@@ -253,13 +255,27 @@ export default async function handler(req: any, res: any) {
     const temperature = Number(current.temperature_2m);
     const high = Number(daily.temperature_2m_max?.[0] ?? temperature);
     const low = Number(daily.temperature_2m_min?.[0] ?? temperature);
-    const forecast = daily.time.slice(0, 5).map((date: string, index: number) => ({
-      day: dayLabel(date),
-      temp: Number(daily.temperature_2m_max?.[index] ?? temperature),
-      condition: getCondition(Number(daily.weather_code?.[index] ?? current.weather_code)),
-    }));
+    const forecast = daily.time.slice(0, 5).map((date: string, index: number) => {
+      const rainChanceValue = daily.precipitation_probability_max?.[index];
+      const rainChance =
+        rainChanceValue === null || rainChanceValue === undefined || !Number.isFinite(Number(rainChanceValue))
+          ? null
+          : Number(rainChanceValue);
 
-    const visibilityMeters = Number(current.visibility);
+      return {
+        day: dayLabel(date),
+        high: Number(daily.temperature_2m_max?.[index] ?? temperature),
+        low: Number(daily.temperature_2m_min?.[index] ?? temperature),
+        condition: getCondition(Number(daily.weather_code?.[index] ?? current.weather_code)),
+        precipitationProbability: rainChance,
+        uvIndex: Number(daily.uv_index_max?.[index] ?? 0),
+      };
+    });
+
+    const visibilityValue = current.visibility;
+    const visibilityMeters = visibilityValue === null || visibilityValue === undefined
+      ? Number.NaN
+      : Number(visibilityValue);
     const visibility =
       Number.isFinite(visibilityMeters) && visibilityMeters >= 0
         ? `${Math.round(visibilityMeters / 1000)} km`
@@ -267,10 +283,17 @@ export default async function handler(req: any, res: any) {
     const humidity = Number(current.relative_humidity_2m ?? 0);
     const windSpeed = Number(current.wind_speed_10m ?? 0);
     const uvIndex = Number(daily.uv_index_max?.[0] ?? 0);
+    const feelsLike = Number(current.apparent_temperature ?? temperature);
+    const precipitation = Number(current.precipitation ?? 0);
+    const timezone = String(weather.timezone_abbreviation || weather.timezone || "Local time");
+    const sunrise = typeof daily.sunrise?.[0] === "string" ? daily.sunrise[0] : null;
+    const sunset = typeof daily.sunset?.[0] === "string" ? daily.sunset[0] : null;
+    const updatedAt = typeof current.time === "string" ? current.time : new Date().toISOString();
 
     return res.status(200).json({
       location: displayLocation,
       temperature,
+      feelsLike,
       condition,
       high,
       low,
@@ -278,9 +301,13 @@ export default async function handler(req: any, res: any) {
       windSpeed,
       uvIndex,
       visibility,
+      precipitation,
+      updatedAt,
+      timezone,
+      sunrise,
+      sunset,
       forecast,
-      summary: `Current conditions in ${displayLocation}: ${condition.toLowerCase()}, ${Math.round(temperature)}°C. Today's high is ${Math.round(high)}°C and low is ${Math.round(low)}°C.`,
-      alerts: [],
+      summary: `Current conditions in ${displayLocation}: ${condition.toLowerCase()}, ${Math.round(temperature)}°C. It feels like ${Math.round(feelsLike)}°C. Today's high is ${Math.round(high)}°C and low is ${Math.round(low)}°C.`,
     });
   } catch (error) {
     console.error("Weather API error:", error);
