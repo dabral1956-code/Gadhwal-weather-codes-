@@ -18,6 +18,7 @@ import {
   Navigation,
   Thermometer,
   Eye,
+  type LucideIcon,
   RefreshCw,
   Loader2,
 } from 'lucide-react';
@@ -71,7 +72,7 @@ const ForecastCard = ({
   </motion.div>
 );
 
-const DetailItem = ({ icon: Icon, label, value, unit }: { icon: any; label: string; value: string | number; unit?: string }) => (
+const DetailItem = ({ icon: Icon, label, value, unit }: { icon: LucideIcon; label: string; value: string | number; unit?: string }) => (
   <div className="flex items-center gap-3 p-4 glass-card">
     <div className="p-2 rounded-xl bg-white/5">
       <Icon className="w-5 h-5 text-slate-400" />
@@ -276,6 +277,7 @@ export default function App() {
               initial={{ opacity: 0, scale: 0.9 }}
               animate={{ opacity: 1, scale: 1 }}
               className="glass-card p-12 text-center space-y-4"
+              role="alert"
             >
               <div className="inline-flex p-4 bg-red-500/20 rounded-full">
                 <CloudLightning className="w-8 h-8 text-red-400" />
@@ -301,9 +303,9 @@ export default function App() {
                   <div className="relative z-10 space-y-8">
                     <div className="flex items-start justify-between">
                       <div className="space-y-1">
-                        <div className="flex items-center gap-2 text-white/60">
-                          <MapPin className="w-4 h-4" />
-                          <span className="text-sm font-bold uppercase tracking-widest">{weather.location}</span>
+                        <div className="flex items-start gap-2 text-white/60">
+                          <MapPin className="w-4 h-4 mt-0.5 shrink-0" />
+                          <span className="text-sm font-bold tracking-wide break-words">{weather.location}</span>
                         </div>
                         <h2 className="text-6xl md:text-8xl font-bold tracking-tighter">
                           {Math.round(weather.temperature)}°C
@@ -323,7 +325,9 @@ export default function App() {
                         <span>Low: {Math.round(weather.low)}°C</span>
                       </div>
                       <div className="flex flex-col gap-1 px-4 py-2 bg-white/10 rounded-2xl">
-                        <span className="text-white/80">{format(new Date(), 'EEEE, d MMM')}</span>
+                        <span className="text-white/80">
+                          {format(new Date(`${weather.updatedAt.slice(0, 10)}T12:00:00`), 'EEEE, d MMM')}
+                        </span>
                         <span className="text-xs text-white/50">
                           Local time: {weather.updatedAt.includes("T") ? weather.updatedAt.split("T")[1].slice(0, 5) : "—"} · {weather.timezone}
                         </span>
