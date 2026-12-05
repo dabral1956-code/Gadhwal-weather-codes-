@@ -39,13 +39,19 @@ Create a production build with:
 npm run build
 ```
 
+Run the automated API tests with:
+
+```bash
+npm test
+```
+
 Run the repository structure/configuration smoke check with:
 
 ```bash
 npm run check
 ```
 
-The smoke check verifies expected files, key metadata, and configuration. It is not a substitute for end-to-end tests or an independent security audit.
+The production build runs the structure check, API tests, and then Vite. These checks do not replace browser/device testing or an independent security audit.
 
 ## Deploy to Vercel
 
