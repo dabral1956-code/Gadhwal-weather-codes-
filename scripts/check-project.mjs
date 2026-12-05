@@ -53,6 +53,7 @@ const metadata = JSON.parse(await read("metadata.json"));
 const vercel = JSON.parse(await read("vercel.json"));
 const indexHtml = await read("index.html");
 const app = await read("src/App.tsx");
+const forecastCard = await read("src/components/ForecastCard.tsx");
 const weatherApi = await read("api/weather.ts");
 const weatherClient = await read("src/lib/weather.ts");
 const sitemap = await read("public/sitemap.xml");
@@ -70,7 +71,7 @@ assert(metadata.name === "Gadhwal Weather", "App metadata uses the correct app n
 assert(!metadata.description.toLowerCase().includes("gemini"), "App metadata does not claim the removed Gemini integration");
 assert(app.includes("handleUseMyLocation"), "Manual GPS location action exists");
 assert(app.includes("locationNotice"), "Fallback location is disclosed to the visitor");
-assert(app.includes("precipitationProbability"), "Forecast UI includes precipitation probability");
+assert(forecastCard.includes("precipitationProbability"), "Forecast UI includes precipitation probability");
 assert(app.includes("feelsLike"), "Dashboard includes feels-like temperature");
 assert(app.includes("WeatherMap"), "Interactive map is included in the dashboard");
 assert(app.includes("./components/WeatherIcon"), "Weather icon is a separate reusable component");
