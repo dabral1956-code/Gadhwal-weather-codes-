@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { 
   Search, 
   MapPin, 
@@ -26,156 +26,10 @@ import { motion, AnimatePresence } from 'motion/react';
 import { getWeatherData, type WeatherData } from './lib/weather';
 import { cn } from './lib/utils';
 import { format } from 'date-fns';
-
-const WeatherIcon = ({ condition, className }: { condition: string; className?: string }) => {
-  const cond = condition.toLowerCase();
-  if (cond.includes('night')) return <Moon className={cn("text-slate-200", className)} />;
-  if (cond.includes('sunny') || cond.includes('clear')) return <Sun className={cn("text-amber-400", className)} />;
-  if (cond.includes('partly cloudy')) return <div className="relative"><Sun className="absolute -top-1 -right-1 w-1/2 h-1/2 text-amber-400" /><Cloud className={cn("text-slate-400", className)} /></div>;
-  if (cond.includes('cloudy')) return <Cloud className={cn("text-slate-400", className)} />;
-  if (cond.includes('rain')) return <CloudRain className={cn("text-blue-400", className)} />;
-  if (cond.includes('storm')) return <CloudLightning className={cn("text-purple-400", className)} />;
-  if (cond.includes('snow')) return <Snowflake className={cn("text-sky-200", className)} />;
-  return <Cloud className={cn("text-slate-400", className)} />;
-};
-
-const ForecastCard = ({
-  day,
-  high,
-  low,
-  condition,
-  precipitationProbability,
-  uvIndex,
-  index,
-}: {
-  day: string;
-  high: number;
-  low: number;
-  condition: string;
-  precipitationProbability: number | null;
-  uvIndex: number;
-  index: number;
-}) => (
-  <motion.div
-    initial={{ opacity: 0, y: 20 }}
-    animate={{ opacity: 1, y: 0 }}
-    transition={{ delay: index * 0.1 }}
-    className="glass-card p-4 flex flex-col items-center justify-between min-w-[132px] flex-1 gap-2"
-  >
-    <span className="text-sm font-medium text-slate-300 uppercase tracking-wider">{day}</span>
-    <WeatherIcon condition={condition} className="w-8 h-8 my-1" />
-    <span className="text-sm text-center text-white/80">{condition}</span>
-    <span className="text-lg font-bold">H: {Math.round(high)}°C</span>
-    <span className="text-sm text-slate-300">L: {Math.round(low)}°C</span>
-    <span className="text-xs text-sky-200">Rain: {precipitationProbability === null ? "—" : `${precipitationProbability}%`}</span>
-    <span className="text-xs text-amber-200">UV max: {Math.round(uvIndex)}</span>
-  </motion.div>
-);
-
-const DetailItem = ({ icon: Icon, label, value, unit }: { icon: LucideIcon; label: string; value: string | number; unit?: string }) => (
-  <div className="flex items-center gap-3 p-4 glass-card">
-    <div className="p-2 rounded-xl bg-white/5">
-      <Icon className="w-5 h-5 text-slate-400" />
-    </div>
-    <div className="flex flex-col">
-      <span className="text-xs text-slate-400 uppercase tracking-widest font-semibold">{label}</span>
-      <span className="text-lg font-bold">
-        {value}{unit}
-      </span>
-    </div>
-  </div>
-);
-
-
-function WeatherMap({
-  latitude,
-  longitude,
-  location,
-  onSelect,
-}: {
-  latitude: number;
-  longitude: number;
-  location: string;
-  onSelect: (latitude: number, longitude: number) => void;
-}) {
-  const containerRef = useRef<HTMLDivElement | null>(null);
-  const mapRef = useRef<any>(null);
-  const markerRef = useRef<any>(null);
-  const onSelectRef = useRef(onSelect);
-  const [mapError, setMapError] = useState<string | null>(null);
-
-  useEffect(() => {
-    onSelectRef.current = onSelect;
-  }, [onSelect]);
-
-  useEffect(() => {
-    const L = (window as any).L;
-    if (!containerRef.current || !L) {
-      setMapError("The map could not load. You can still search for any city above.");
-      return;
-    }
-
-    const map = L.map(containerRef.current, { scrollWheelZoom: false }).setView([latitude, longitude], 9);
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 19,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>',
-    }).addTo(map);
-
-    const marker = L.marker([latitude, longitude]).addTo(map);
-    marker.bindPopup(location);
-    map.on("click", (event: any) => {
-      const selectedLatitude = Number(event.latlng.lat);
-      const selectedLongitude = Number(event.latlng.lng);
-      if (!Number.isFinite(selectedLatitude) || !Number.isFinite(selectedLongitude)) return;
-      marker.setLatLng([selectedLatitude, selectedLongitude]);
-      marker.bindPopup("Loading weather for this point…").openPopup();
-      map.setView([selectedLatitude, selectedLongitude], Math.max(map.getZoom(), 9), { animate: true });
-      onSelectRef.current(selectedLatitude, selectedLongitude);
-    });
-
-    mapRef.current = map;
-    markerRef.current = marker;
-    const resizeTimer = window.setTimeout(() => map.invalidateSize(), 100);
-    return () => {
-      window.clearTimeout(resizeTimer);
-      map.remove();
-      mapRef.current = null;
-      markerRef.current = null;
-    };
-    // The map is created once; updated coordinates are handled by the next effect.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
-    const map = mapRef.current;
-    const marker = markerRef.current;
-    if (!map || !marker || !Number.isFinite(latitude) || !Number.isFinite(longitude)) return;
-    marker.setLatLng([latitude, longitude]);
-    marker.bindPopup(location);
-    marker.closePopup();
-    map.setView([latitude, longitude], Math.max(map.getZoom(), 9), { animate: true });
-  }, [latitude, longitude, location]);
-
-  return (
-    <section className="space-y-4">
-      <div className="glass-card p-5 md:p-6">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div>
-            <h3 className="text-lg font-bold">Explore weather on the map</h3>
-            <p className="mt-1 text-sm text-white/70">Click any place on the map to check its weather.</p>
-          </div>
-          <p className="text-xs text-white/70">Selected: {latitude.toFixed(4)}, {longitude.toFixed(4)}</p>
-        </div>
-        <div ref={containerRef} className="weather-map mt-4" role="application" aria-label="Interactive world map. Click a point to view its weather." />
-        {mapError && <p role="status" className="mt-3 text-sm text-amber-100">{mapError}</p>}
-        <p className="mt-3 text-xs leading-5 text-white/60">
-          Weather is estimated for the selected coordinates. Map data © OpenStreetMap contributors.
-          Mountain weather can vary with elevation and local conditions.
-        </p>
-      </div>
-    </section>
-  );
-}
+import { WeatherIcon } from './components/WeatherIcon';
+import { ForecastCard } from './components/ForecastCard';
+import { DetailItem } from './components/DetailItem';
+import { WeatherMap } from './components/WeatherMap';
 
 export default function App() {
   const [search, setSearch] = useState('');

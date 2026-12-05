@@ -32,6 +32,10 @@ for (const file of [
   "vercel.json",
   "src/main.tsx",
   "src/App.tsx",
+  "src/components/WeatherIcon.tsx",
+  "src/components/ForecastCard.tsx",
+  "src/components/DetailItem.tsx",
+  "src/components/WeatherMap.tsx",
   "src/index.css",
   "src/lib/weather.ts",
   "src/lib/utils.ts",
@@ -69,6 +73,9 @@ assert(app.includes("locationNotice"), "Fallback location is disclosed to the vi
 assert(app.includes("precipitationProbability"), "Forecast UI includes precipitation probability");
 assert(app.includes("feelsLike"), "Dashboard includes feels-like temperature");
 assert(app.includes("WeatherMap"), "Interactive map is included in the dashboard");
+assert(app.includes("./components/WeatherIcon"), "Weather icon is a separate reusable component");
+assert(app.includes("./components/ForecastCard"), "Forecast card is a separate reusable component");
+assert(app.includes("./components/DetailItem"), "Weather detail is a separate reusable component");
 assert(app.includes("weather-gradient-snow"), "Snow conditions have a dedicated visual scene");
 assert(weatherClient.includes("latitude: number"), "Weather response exposes selected coordinates");
 assert(indexHtml.includes("leaflet@1.9.4/dist/leaflet.js"), "Interactive map library is loaded");
