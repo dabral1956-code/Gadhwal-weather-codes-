@@ -97,7 +97,7 @@ async function reverseGeocode(latitude: number, longitude: number): Promise<stri
       lat: String(latitude),
       lon: String(longitude),
       format: "jsonv2",
-      zoom: "10",
+      zoom: "16",
       addressdetails: "1",
     }).toString();
 
@@ -110,14 +110,16 @@ async function reverseGeocode(latitude: number, longitude: number): Promise<stri
     if (!response.ok) return undefined;
     const result = await response.json();
     const address = result?.address ?? {};
+    // Ask for a neighbourhood-level result, rather than a district/city-wide
+    // label. The weather calculation still uses the exact browser GPS coords.
     const locality =
+      address.neighbourhood ||
+      address.suburb ||
       address.village ||
       address.hamlet ||
       address.town ||
       address.city ||
       address.municipality ||
-      address.suburb ||
-      address.neighbourhood ||
       result?.name;
     if (typeof locality !== "string" || !locality.trim()) return undefined;
 
