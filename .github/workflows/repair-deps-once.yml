@@ -1,3 +1,4 @@
+# This workflow runs once when the commit message below is pushed.
 name: Repair vulnerable dependencies
 
 on:
