@@ -38,17 +38,17 @@ const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX_REQUESTS = 60;
 
 function getClientKey(req: any): string {
-  const realIp = req.headers?.["x-real-ip"];
-  if (typeof realIp === "string" && realIp.trim()) {
-    return realIp.trim().slice(0, 100);
-  }
-
   const forwarded = req.headers?.["x-forwarded-for"];
   if (typeof forwarded === "string" && forwarded.trim()) {
-    // The platform appends the connecting address to this list.
+    // Vercel appends the connecting client address to this list.
     const parts = forwarded.split(",").map((part: string) => part.trim()).filter(Boolean);
     const lastIp = parts[parts.length - 1];
     if (lastIp) return lastIp.slice(0, 100);
+  }
+
+  const realIp = req.headers?.["x-real-ip"];
+  if (typeof realIp === "string" && realIp.trim()) {
+    return realIp.trim().slice(0, 100);
   }
   return "unknown-client";
 }
@@ -167,7 +167,7 @@ export default async function handler(req: any, res: any) {
 
   if (
     requestedLocation.length > 120 ||
-    /[\\u0000-\\u001F<>]/.test(requestedLocation)
+    /[\u0000-\u001F<>]/.test(requestedLocation)
   ) {
     return res.status(400).json({
       error: "Location must be under 120 characters and cannot contain control characters.",
@@ -177,7 +177,9 @@ export default async function handler(req: any, res: any) {
   const hasAnyCoordinates = latString !== undefined || lonString !== undefined;
   if (
     hasAnyCoordinates &&
-    (!Number.isFinite(latInput) ||
+    (!latString?.trim() ||
+      !lonString?.trim() ||
+      !Number.isFinite(latInput) ||
       !Number.isFinite(lonInput) ||
       (latInput as number) < -90 ||
       (latInput as number) > 90 ||
