@@ -1,6 +1,16 @@
+export interface ForecastDay {
+  day: string;
+  high: number;
+  low: number;
+  condition: string;
+  precipitationProbability: number | null;
+  uvIndex: number;
+}
+
 export interface WeatherData {
   location: string;
   temperature: number;
+  feelsLike: number;
   condition: string;
   high: number;
   low: number;
@@ -8,17 +18,13 @@ export interface WeatherData {
   windSpeed: number;
   uvIndex: number;
   visibility: string;
-  forecast: Array<{
-    day: string;
-    temp: number;
-    condition: string;
-  }>;
+  precipitation: number;
+  updatedAt: string;
+  timezone: string;
+  sunrise: string | null;
+  sunset: string | null;
+  forecast: ForecastDay[];
   summary: string;
-  alerts?: Array<{
-    title: string;
-    severity: "Low" | "Moderate" | "High" | "Extreme";
-    description: string;
-  }>;
 }
 
 export async function getWeatherData(
@@ -31,12 +37,23 @@ export async function getWeatherData(
   if (lon !== undefined) params.set("lon", String(lon));
 
   const response = await fetch(`/api/weather?${params.toString()}`);
-  const data = await response.json();
+  let data: unknown;
+
+  try {
+    data = await response.json();
+  } catch {
+    throw new Error("The weather service returned an unreadable response. Please try again.");
+  }
 
   if (!response.ok) {
-    throw new Error(
-      typeof data?.error === "string" ? data.error : "Weather request failed.",
-    );
+    const message =
+      typeof data === "object" &&
+      data !== null &&
+      "error" in data &&
+      typeof data.error === "string"
+        ? data.error
+        : "Weather request failed. Please try again.";
+    throw new Error(message);
   }
 
   return data as WeatherData;
