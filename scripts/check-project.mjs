@@ -68,6 +68,11 @@ assert(app.includes("handleUseMyLocation"), "Manual GPS location action exists")
 assert(app.includes("locationNotice"), "Fallback location is disclosed to the visitor");
 assert(app.includes("precipitationProbability"), "Forecast UI includes precipitation probability");
 assert(app.includes("feelsLike"), "Dashboard includes feels-like temperature");
+assert(app.includes("WeatherMap"), "Interactive map is included in the dashboard");
+assert(app.includes("weather-gradient-snow"), "Snow conditions have a dedicated visual scene");
+assert(weatherClient.includes("latitude: number"), "Weather response exposes selected coordinates");
+assert(indexHtml.includes("leaflet@1.9.4/dist/leaflet.js"), "Interactive map library is loaded");
+assert(vercel.headers?.[0]?.headers?.some((header) => header.value.includes("tile.openstreetmap.org")), "Map tiles are allowed by content security policy");
 assert(!app.includes("weather.alerts"), "UI does not claim unimplemented weather alerts");
 assert(weatherApi.includes("RATE_LIMIT_MAX_REQUESTS"), "API has a best-effort burst limit");
 assert(weatherApi.includes("Invalid location coordinates"), "API validates coordinates");

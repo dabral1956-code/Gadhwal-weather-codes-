@@ -9,6 +9,8 @@ export interface ForecastDay {
 
 export interface WeatherData {
   location: string;
+  latitude: number;
+  longitude: number;
   temperature: number;
   feelsLike: number;
   condition: string;

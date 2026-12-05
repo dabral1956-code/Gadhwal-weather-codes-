@@ -159,6 +159,8 @@ test("returns current weather and useful five-day forecast fields", async () => 
 
     assert.equal(result.statusCode, 200);
     assert.equal(result.body.location, "Mathura, Uttar Pradesh, India");
+    assert.equal(result.body.latitude, 27.4924);
+    assert.equal(result.body.longitude, 77.6737);
     assert.equal(result.body.temperature, 17);
     assert.equal(result.body.feelsLike, 16);
     assert.equal(result.body.high, 24);

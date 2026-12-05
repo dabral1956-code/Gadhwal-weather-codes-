@@ -203,9 +203,11 @@ export default async function handler(req: any, res: any) {
       longitude = lonInput as number;
       // When the app sends a known locality label with coordinates, keep that
       // label instead of replacing it with a possibly broader reverse-geocoded name.
+      const locationRequestType = requestedLocation.toLowerCase();
       displayLocation =
-        requestedLocation.toLowerCase() === "current location"
-          ? (await reverseGeocode(latitude, longitude)) || requestedLocation
+        locationRequestType === "current location" || locationRequestType === "map selection"
+          ? (await reverseGeocode(latitude, longitude)) ||
+            (locationRequestType === "map selection" ? "Selected map location" : requestedLocation)
           : requestedLocation;
     } else {
       const geocodeUrl = new URL("https://geocoding-api.open-meteo.com/v1/search");
@@ -294,6 +296,8 @@ export default async function handler(req: any, res: any) {
 
     return res.status(200).json({
       location: displayLocation,
+      latitude,
+      longitude,
       temperature,
       feelsLike,
       condition,

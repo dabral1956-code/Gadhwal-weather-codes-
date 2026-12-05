@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { 
   Search, 
   MapPin, 
@@ -85,6 +85,97 @@ const DetailItem = ({ icon: Icon, label, value, unit }: { icon: LucideIcon; labe
     </div>
   </div>
 );
+
+
+function WeatherMap({
+  latitude,
+  longitude,
+  location,
+  onSelect,
+}: {
+  latitude: number;
+  longitude: number;
+  location: string;
+  onSelect: (latitude: number, longitude: number) => void;
+}) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<any>(null);
+  const markerRef = useRef<any>(null);
+  const onSelectRef = useRef(onSelect);
+  const [mapError, setMapError] = useState<string | null>(null);
+
+  useEffect(() => {
+    onSelectRef.current = onSelect;
+  }, [onSelect]);
+
+  useEffect(() => {
+    const L = (window as any).L;
+    if (!containerRef.current || !L) {
+      setMapError("The map could not load. You can still search for any city above.");
+      return;
+    }
+
+    const map = L.map(containerRef.current, { scrollWheelZoom: false }).setView([latitude, longitude], 9);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>',
+    }).addTo(map);
+
+    const marker = L.marker([latitude, longitude]).addTo(map);
+    marker.bindPopup(location);
+    map.on("click", (event: any) => {
+      const selectedLatitude = Number(event.latlng.lat);
+      const selectedLongitude = Number(event.latlng.lng);
+      if (!Number.isFinite(selectedLatitude) || !Number.isFinite(selectedLongitude)) return;
+      marker.setLatLng([selectedLatitude, selectedLongitude]);
+      marker.bindPopup("Loading weather for this point…").openPopup();
+      map.setView([selectedLatitude, selectedLongitude], Math.max(map.getZoom(), 9), { animate: true });
+      onSelectRef.current(selectedLatitude, selectedLongitude);
+    });
+
+    mapRef.current = map;
+    markerRef.current = marker;
+    const resizeTimer = window.setTimeout(() => map.invalidateSize(), 100);
+    return () => {
+      window.clearTimeout(resizeTimer);
+      map.remove();
+      mapRef.current = null;
+      markerRef.current = null;
+    };
+    // The map is created once; updated coordinates are handled by the next effect.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    const marker = markerRef.current;
+    if (!map || !marker || !Number.isFinite(latitude) || !Number.isFinite(longitude)) return;
+    marker.setLatLng([latitude, longitude]);
+    marker.bindPopup(location);
+    marker.closePopup();
+    map.setView([latitude, longitude], Math.max(map.getZoom(), 9), { animate: true });
+  }, [latitude, longitude, location]);
+
+  return (
+    <section className="space-y-4">
+      <div className="glass-card p-5 md:p-6">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h3 className="text-lg font-bold">Explore weather on the map</h3>
+            <p className="mt-1 text-sm text-white/70">Click any place on the map to check its weather.</p>
+          </div>
+          <p className="text-xs text-white/70">Selected: {latitude.toFixed(4)}, {longitude.toFixed(4)}</p>
+        </div>
+        <div ref={containerRef} className="weather-map mt-4" role="application" aria-label="Interactive world map. Click a point to view its weather." />
+        {mapError && <p role="status" className="mt-3 text-sm text-amber-100">{mapError}</p>}
+        <p className="mt-3 text-xs leading-5 text-white/60">
+          Weather is estimated for the selected coordinates. Map data © OpenStreetMap contributors.
+          Mountain weather can vary with elevation and local conditions.
+        </p>
+      </div>
+    </section>
+  );
+}
 
 export default function App() {
   const [search, setSearch] = useState('');
@@ -193,16 +284,34 @@ export default function App() {
   const getGradientClass = () => {
     if (!weather) return 'weather-gradient-night';
     const cond = weather.condition.toLowerCase();
+    if (cond.includes('storm')) return 'weather-gradient-storm';
+    if (cond.includes('snow')) return 'weather-gradient-snow';
+    if (cond.includes('rain')) return 'weather-gradient-rainy';
+    if (cond.includes('fog')) return 'weather-gradient-foggy';
     if (cond.includes('night')) return 'weather-gradient-night';
+    if (weather.windSpeed >= 30) return 'weather-gradient-windy';
     if (cond.includes('sunny') || cond.includes('clear')) return 'weather-gradient-sunny';
-    if (cond.includes('rain') || cond.includes('storm')) return 'weather-gradient-rainy';
     if (cond.includes('cloudy')) return 'weather-gradient-cloudy';
     return 'weather-gradient-night';
   };
 
   return (
-    <div className={cn("min-h-screen transition-colors duration-1000 flex flex-col items-center p-4 md:p-8", getGradientClass())}>
-      <div className="w-full max-w-4xl space-y-8">
+    <div className={cn(
+      "weather-scene min-h-screen transition-colors duration-1000 flex flex-col items-center p-4 md:p-8",
+      getGradientClass(),
+      weather && weather.windSpeed >= 25 && "weather-windy",
+    )}>
+      <div className="weather-art" aria-hidden="true">
+        <span className="scene-sun">☀</span>
+        <span className="scene-cloud scene-cloud-one">☁</span>
+        <span className="scene-cloud scene-cloud-two">☁</span>
+        <span className="scene-rain" />
+        <span className="scene-snow">❄　✦　❄　✦　❄</span>
+        <span className="scene-wind">〰　〰　〰</span>
+        <span className="scene-lightning">⚡</span>
+        <span className="scene-fog" />
+      </div>
+      <div className="weather-surface relative z-10 w-full max-w-4xl space-y-8">
         {/* Header & Search */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
           <motion.div 
@@ -374,6 +483,16 @@ export default function App() {
                   ))}
                 </div>
               </div>
+              <WeatherMap
+                latitude={weather.latitude}
+                longitude={weather.longitude}
+                location={weather.location}
+                onSelect={(latitude, longitude) => {
+                  setLocationNotice(null);
+                  setSearch("");
+                  fetchWeather("Map Selection", latitude, longitude);
+                }}
+              />
             </motion.div>
           )}
         </AnimatePresence>
