@@ -37,6 +37,7 @@ export default function App() {
   const [weather, setWeather] = useState<WeatherData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [locationNotice, setLocationNotice] = useState<string | null>(null);
+  const [locationPrompt, setLocationPrompt] = useState<"ask" | "blocked" | "unsupported" | null>(null);
 
   const fetchWeather = useCallback(async (location: string, lat?: number, lon?: number) => {
     setLoading(true);
@@ -52,87 +53,109 @@ export default function App() {
     }
   }, []);
 
-  useEffect(() => {
-    const useKaudiaFallback = () => {
-      setLocationNotice(
-        "Current location was unavailable, so this page is showing the Kaudia Range fallback location. Use “Use my location” or search for a city to change it.",
-      );
-      fetchWeather(
-        "Kaudia Range, Tehri Garhwal, Uttarakhand, India",
-        30.411923,
-        78.343227,
-      );
-    };
+  const useKaudiaFallback = useCallback((notice?: string) => {
+    setLocationNotice(
+      notice ??
+        "Current location was unavailable, so this page is showing the Kaudia Range fallback. You can search for a place or enable location access.",
+    );
+    fetchWeather("Kaudia Range, Tehri Garhwal, Uttarakhand, India", 30.411923, 78.343227);
+  }, [fetchWeather]);
+
+  const requestMyLocation = useCallback(() => {
+    setError(null);
+    setSearch("");
 
     if (!("geolocation" in navigator)) {
-      useKaudiaFallback();
+      setLoading(false);
+      setLocationPrompt("unsupported");
       return;
     }
 
+    setLocationPrompt(null);
+    setLoading(true);
     navigator.geolocation.getCurrentPosition(
       (position) => {
+        setLocationPrompt(null);
         setLocationNotice(null);
-        fetchWeather(
-          "Current Location",
-          position.coords.latitude,
-          position.coords.longitude,
-        );
+        fetchWeather("Current Location", position.coords.latitude, position.coords.longitude);
       },
-      () => {
-        useKaudiaFallback();
+      (locationError) => {
+        setLoading(false);
+        setError(null);
+        if (locationError.code === locationError.PERMISSION_DENIED) {
+          setLocationPrompt("blocked");
+          useKaudiaFallback(
+            "Chrome has blocked location access. Follow the steps in the popup to allow it, then tap retry.",
+          );
+        } else if (locationError.code === locationError.TIMEOUT) {
+          setLocationPrompt("ask");
+          useKaudiaFallback(
+            "Your exact location took too long to load. Check device location and try again.",
+          );
+        } else {
+          setLocationPrompt("ask");
+          useKaudiaFallback(
+            "Your browser could not find your location. Check device location and try again.",
+          );
+        }
       },
       {
-        enableHighAccuracy: true,
-        timeout: 10000,
-        maximumAge: 300000,
+        enableHighAccuracy: false,
+        timeout: 20000,
+        maximumAge: 60000,
       },
     );
-  }, [fetchWeather]);
+  }, [fetchWeather, useKaudiaFallback]);
+
+  useEffect(() => {
+    let active = true;
+
+    const initialiseLocation = async () => {
+      if (!("geolocation" in navigator)) {
+        setLocationPrompt("unsupported");
+        useKaudiaFallback("This browser does not support GPS location. Search for your place by name instead.");
+        return;
+      }
+
+      let permissionState: PermissionState | undefined;
+      try {
+        if (navigator.permissions?.query) {
+          const permission = await navigator.permissions.query({ name: "geolocation" });
+          permissionState = permission.state;
+        }
+      } catch {
+        // Some browsers do not expose the Permissions API; offer the location prompt instead.
+      }
+
+      if (!active) return;
+
+      if (permissionState === "granted") {
+        requestMyLocation();
+        return;
+      }
+
+      setLocationPrompt(permissionState === "denied" ? "blocked" : "ask");
+      useKaudiaFallback(
+        permissionState === "denied"
+          ? "Location access is blocked in your browser. Follow the popup instructions to enable it."
+          : undefined,
+      );
+    };
+
+    void initialiseLocation();
+    return () => {
+      active = false;
+    };
+  }, [requestMyLocation, useKaudiaFallback]);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
     const query = search.trim();
     if (query) {
       setLocationNotice(null);
+      setLocationPrompt(null);
       fetchWeather(query);
     }
-  };
-
-  const handleUseMyLocation = () => {
-    setError(null);
-    setLocationNotice(null);
-    setSearch("");
-
-    if (!("geolocation" in navigator)) {
-      setError("This browser does not support location detection. Search your area by name instead.");
-      return;
-    }
-
-    setLoading(true);
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        fetchWeather(
-          "Current Location",
-          position.coords.latitude,
-          position.coords.longitude,
-        );
-      },
-      (locationError) => {
-        setLoading(false);
-        if (locationError.code === locationError.PERMISSION_DENIED) {
-          setError("Location permission is blocked. Allow location access for this website in Chrome settings, then try again.");
-        } else if (locationError.code === locationError.TIMEOUT) {
-          setError("Finding your location took too long. Please try again or search your area by name.");
-        } else {
-          setError("Your location could not be detected. Turn on device location and try again.");
-        }
-      },
-      {
-        enableHighAccuracy: true,
-        timeout: 15000,
-        maximumAge: 0,
-      },
-    );
   };
 
   const getGradientClass = () => {
@@ -205,7 +228,7 @@ export default function App() {
             </form>
             <button
               type="button"
-              onClick={handleUseMyLocation}
+              onClick={requestMyLocation}
               disabled={loading}
               className="inline-flex items-center justify-center gap-2 rounded-2xl border border-white/20 bg-white/10 px-4 py-3 font-medium text-white hover:bg-white/20 transition-colors disabled:opacity-50 whitespace-nowrap"
               title="Use current GPS location"
@@ -215,6 +238,59 @@ export default function App() {
             </button>
           </div>
         </div>
+
+        {locationPrompt && (
+          <div className="location-modal-backdrop">
+            <section className="location-modal-card" role="dialog" aria-modal="true" aria-labelledby="location-modal-title">
+              <div className="location-modal-icon">
+                <MapPin className="h-7 w-7" />
+              </div>
+              <h2 id="location-modal-title">
+                {locationPrompt === "blocked"
+                  ? "Turn on location access"
+                  : locationPrompt === "unsupported"
+                    ? "Location is not supported"
+                    : "Get weather for your location"}
+              </h2>
+              {locationPrompt === "blocked" ? (
+                <div className="location-modal-copy">
+                  <p>Chrome has blocked this website from seeing your location. Turn it on in these steps:</p>
+                  <ol>
+                    <li>Click the site settings icon to the left of the website address.</li>
+                    <li>Open <strong>Site settings → Location → Allow</strong>.</li>
+                    <li>Return here and tap <strong>Retry location</strong>.</li>
+                  </ol>
+                </div>
+              ) : locationPrompt === "unsupported" ? (
+                <p className="location-modal-copy">This browser cannot share GPS location. Search your village or town by name instead.</p>
+              ) : (
+                <p className="location-modal-copy">Allow your browser to share your location to get weather for where you are, instead of the Kaudia Range fallback.</p>
+              )}
+              {locationPrompt !== "unsupported" && (
+                <button
+                  type="button"
+                  onClick={requestMyLocation}
+                  disabled={loading}
+                  className="location-modal-primary"
+                >
+                  {loading ? "Finding location…" : locationPrompt === "blocked" ? "Retry location" : "Allow my location"}
+                </button>
+              )}
+              <button
+                type="button"
+                className="location-modal-secondary"
+                onClick={() => {
+                  setLocationPrompt(null);
+                  window.setTimeout(() => {
+                    document.querySelector<HTMLInputElement>('input[aria-label="Search weather by city or place"]')?.focus();
+                  }, 0);
+                }}
+              >
+                Search for a place instead
+              </button>
+            </section>
+          </div>
+        )}
 
         {locationNotice && (
           <div role="status" className="rounded-2xl border border-amber-200/30 bg-amber-200/10 px-4 py-3 text-sm leading-6 text-amber-50">

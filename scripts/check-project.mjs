@@ -69,7 +69,8 @@ assert(indexHtml.includes('name="description"'), "Search description is present"
 assert(indexHtml.includes('name="robots" content="index, follow'), "Search crawling is not accidentally disabled");
 assert(metadata.name === "Gadhwal Weather", "App metadata uses the correct app name");
 assert(!metadata.description.toLowerCase().includes("gemini"), "App metadata does not claim the removed Gemini integration");
-assert(app.includes("handleUseMyLocation"), "Manual GPS location action exists");
+assert(app.includes("requestMyLocation"), "Manual GPS location action exists");
+assert(app.includes('role="dialog"'), "Location permission prompt is available when GPS is unavailable");
 assert(app.includes("locationNotice"), "Fallback location is disclosed to the visitor");
 assert(forecastCard.includes("precipitationProbability"), "Forecast UI includes precipitation probability");
 assert(app.includes("feelsLike"), "Dashboard includes feels-like temperature");
