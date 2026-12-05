@@ -373,8 +373,12 @@ export default function App() {
           )}
         </AnimatePresence>
 
-        <footer className="pt-12 pb-8 text-center">
-          <p className="text-xs text-white/30 font-medium uppercase tracking-[0.3em]">
+        <footer className="pt-12 pb-8 text-center space-y-4">
+          <p className="mx-auto max-w-2xl text-sm leading-6 text-white/60">
+            Check local weather for Gadhwal and Tehri Garhwal, Uttarakhand, or search for another city in India.
+            View current temperature, humidity, wind speed, UV index, visibility, and a five-day forecast in one simple dashboard.
+          </p>
+          <p className="text-xs text-white/30 font-medium uppercase tracking-[0.2em]">
             Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noreferrer" className="underline underline-offset-4 hover:text-white/60">Open-Meteo</a> · Location names © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="underline underline-offset-4 hover:text-white/60">OpenStreetMap contributors</a>
           </p>
         </footer>
