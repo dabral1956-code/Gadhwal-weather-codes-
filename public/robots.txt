@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://gadhwal-weather-codes.vercel.app/sitemap.xml
