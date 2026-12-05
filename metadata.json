@@ -1,5 +1,5 @@
 {
   "name": "Gadhwal Weather",
-  "description": "Real-time weather dashboard for the Gadhwal region and beyond, powered by Gemini AI.",
+  "description": "A location-aware weather dashboard showing current conditions and a five-day forecast for Garhwal, Uttarakhand, and other places.",
   "requestFramePermissions": ["geolocation"]
 }
