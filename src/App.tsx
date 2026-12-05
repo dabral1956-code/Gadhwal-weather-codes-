@@ -20,9 +20,6 @@ import {
   Eye,
   RefreshCw,
   Loader2,
-  AlertTriangle,
-  Info,
-  AlertOctagon
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { getWeatherData, type WeatherData } from './lib/weather';
@@ -41,49 +38,36 @@ const WeatherIcon = ({ condition, className }: { condition: string; className?: 
   return <Cloud className={cn("text-slate-400", className)} />;
 };
 
-const AlertItem = ({ title, severity, description }: { title: string; severity: string; description: string }) => {
-  const getSeverityStyles = () => {
-    switch (severity) {
-      case 'Extreme': return { bg: 'bg-red-500/20', border: 'border-red-500/50', text: 'text-red-400', icon: AlertOctagon };
-      case 'High': return { bg: 'bg-orange-500/20', border: 'border-orange-500/50', text: 'text-orange-400', icon: AlertTriangle };
-      case 'Moderate': return { bg: 'bg-amber-500/20', border: 'border-amber-500/50', text: 'text-amber-400', icon: AlertTriangle };
-      default: return { bg: 'bg-blue-500/20', border: 'border-blue-500/50', text: 'text-blue-400', icon: Info };
-    }
-  };
-
-  const styles = getSeverityStyles();
-  const Icon = styles.icon;
-
-  return (
-    <motion.div 
-      initial={{ opacity: 0, x: -20 }}
-      animate={{ opacity: 1, x: 0 }}
-      className={cn("p-4 rounded-2xl border flex gap-4", styles.bg, styles.border)}
-    >
-      <div className={cn("p-2 rounded-xl h-fit", styles.bg)}>
-        <Icon className={cn("w-6 h-6", styles.text)} />
-      </div>
-      <div className="space-y-1">
-        <div className="flex items-center gap-2">
-          <span className={cn("text-xs font-bold uppercase tracking-widest", styles.text)}>{severity} Alert</span>
-          <h4 className="font-bold text-white">{title}</h4>
-        </div>
-        <p className="text-sm text-white/70 leading-relaxed">{description}</p>
-      </div>
-    </motion.div>
-  );
-};
-
-const ForecastCard = ({ day, temp, condition, index }: { day: string; temp: number; condition: string; index: number }) => (
+const ForecastCard = ({
+  day,
+  high,
+  low,
+  condition,
+  precipitationProbability,
+  uvIndex,
+  index,
+}: {
+  day: string;
+  high: number;
+  low: number;
+  condition: string;
+  precipitationProbability: number | null;
+  uvIndex: number;
+  index: number;
+}) => (
   <motion.div
     initial={{ opacity: 0, y: 20 }}
     animate={{ opacity: 1, y: 0 }}
     transition={{ delay: index * 0.1 }}
-    className="glass-card p-4 flex flex-col items-center justify-between min-w-[100px] flex-1"
+    className="glass-card p-4 flex flex-col items-center justify-between min-w-[132px] flex-1 gap-2"
   >
-    <span className="text-sm font-medium text-slate-400 uppercase tracking-wider">{day}</span>
-    <WeatherIcon condition={condition} className="w-8 h-8 my-3" />
-    <span className="text-xl font-bold">{Math.round(temp)}°</span>
+    <span className="text-sm font-medium text-slate-300 uppercase tracking-wider">{day}</span>
+    <WeatherIcon condition={condition} className="w-8 h-8 my-1" />
+    <span className="text-sm text-center text-white/80">{condition}</span>
+    <span className="text-lg font-bold">H: {Math.round(high)}°C</span>
+    <span className="text-sm text-slate-300">L: {Math.round(low)}°C</span>
+    <span className="text-xs text-sky-200">Rain: {precipitationProbability === null ? "—" : `${precipitationProbability}%`}</span>
+    <span className="text-xs text-amber-200">UV max: {Math.round(uvIndex)}</span>
   </motion.div>
 );
 
@@ -106,6 +90,7 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [weather, setWeather] = useState<WeatherData | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [locationNotice, setLocationNotice] = useState<string | null>(null);
 
   const fetchWeather = useCallback(async (location: string, lat?: number, lon?: number) => {
     setLoading(true);
@@ -115,7 +100,7 @@ export default function App() {
       setWeather(data);
     } catch (err) {
       console.error(err);
-      setError('Failed to fetch weather data. Please try again.');
+      setError(err instanceof Error ? err.message : "Weather data could not be loaded. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -123,6 +108,9 @@ export default function App() {
 
   useEffect(() => {
     const useKaudiaFallback = () => {
+      setLocationNotice(
+        "Current location was unavailable, so this page is showing the Kaudia Range fallback location. Use “Use my location” or search for a city to change it.",
+      );
       fetchWeather(
         "Kaudia Range, Tehri Garhwal, Uttarakhand, India",
         30.411923,
@@ -137,6 +125,7 @@ export default function App() {
 
     navigator.geolocation.getCurrentPosition(
       (position) => {
+        setLocationNotice(null);
         fetchWeather(
           "Current Location",
           position.coords.latitude,
@@ -156,13 +145,16 @@ export default function App() {
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
-    if (search.trim()) {
-      fetchWeather(search);
+    const query = search.trim();
+    if (query) {
+      setLocationNotice(null);
+      fetchWeather(query);
     }
   };
 
   const handleUseMyLocation = () => {
     setError(null);
+    setLocationNotice(null);
     setSearch("");
 
     if (!("geolocation" in navigator)) {
@@ -233,6 +225,7 @@ export default function App() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search city..."
+                aria-label="Search weather by city or place"
                 className="w-full bg-white/10 backdrop-blur-xl border border-white/20 rounded-2xl py-3 pl-12 pr-4 outline-none focus:ring-2 focus:ring-white/30 transition-all placeholder:text-white/40"
               />
               <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-white/40 group-focus-within:text-white transition-colors" />
@@ -258,6 +251,12 @@ export default function App() {
             </button>
           </div>
         </div>
+
+        {locationNotice && (
+          <div role="status" className="rounded-2xl border border-amber-200/30 bg-amber-200/10 px-4 py-3 text-sm leading-6 text-amber-50">
+            {locationNotice}
+          </div>
+        )}
 
         <AnimatePresence mode="wait">
           {loading && !weather ? (
@@ -296,18 +295,6 @@ export default function App() {
               animate={{ opacity: 1, y: 0 }}
               className="space-y-8"
             >
-              {/* Alerts Section */}
-              {weather.alerts && weather.alerts.length > 0 && (
-                <div className="space-y-4">
-                  <h3 className="text-sm font-bold uppercase tracking-[0.2em] text-white/60 ml-1">Weather Alerts</h3>
-                  <div className="grid grid-cols-1 gap-4">
-                    {weather.alerts.map((alert, i) => (
-                      <AlertItem key={i} {...alert} />
-                    ))}
-                  </div>
-                </div>
-              )}
-
               {/* Main Weather Card */}
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
                 <div className="lg:col-span-2 glass-card p-8 md:p-12 relative overflow-hidden group">
@@ -319,7 +306,7 @@ export default function App() {
                           <span className="text-sm font-bold uppercase tracking-widest">{weather.location}</span>
                         </div>
                         <h2 className="text-6xl md:text-8xl font-bold tracking-tighter">
-                          {Math.round(weather.temperature)}°
+                          {Math.round(weather.temperature)}°C
                         </h2>
                         <p className="text-xl md:text-2xl font-medium text-white/80">{weather.condition}</p>
                       </div>
@@ -329,21 +316,33 @@ export default function App() {
                     <div className="flex flex-wrap gap-6 text-sm font-medium">
                       <div className="flex items-center gap-2 px-4 py-2 bg-white/10 rounded-full">
                         <Thermometer className="w-4 h-4 text-red-400" />
-                        <span>H: {Math.round(weather.high)}°</span>
+                        <span>High: {Math.round(weather.high)}°C</span>
                       </div>
                       <div className="flex items-center gap-2 px-4 py-2 bg-white/10 rounded-full">
                         <Thermometer className="w-4 h-4 text-blue-400" />
-                        <span>L: {Math.round(weather.low)}°</span>
+                        <span>Low: {Math.round(weather.low)}°C</span>
                       </div>
-                      <div className="flex items-center gap-2 px-4 py-2 bg-white/10 rounded-full">
-                        <span className="text-white/60">{format(new Date(), 'EEEE, d MMM')}</span>
+                      <div className="flex flex-col gap-1 px-4 py-2 bg-white/10 rounded-2xl">
+                        <span className="text-white/80">{format(new Date(), 'EEEE, d MMM')}</span>
+                        <span className="text-xs text-white/50">
+                          Local time: {weather.updatedAt.includes("T") ? weather.updatedAt.split("T")[1].slice(0, 5) : "—"} · {weather.timezone}
+                        </span>
                       </div>
                     </div>
 
-                    <div className="pt-8 border-t border-white/10">
-                      <p className="text-lg italic text-white/90 leading-relaxed max-w-2xl">
-                        "{weather.summary}"
+                    <div className="pt-6 border-t border-white/10 space-y-3">
+                      <p className="text-lg text-white/90 leading-relaxed max-w-2xl">
+                        {weather.summary}
                       </p>
+                      {(weather.sunrise || weather.sunset) && (
+                        <p className="text-sm text-white/60">
+                          {weather.sunrise ? `Sunrise: ${weather.sunrise.split("T")[1]?.slice(0, 5) ?? "—"}` : "Sunrise: —"}
+                          {" · "}
+                          {weather.sunset ? `Sunset: ${weather.sunset.split("T")[1]?.slice(0, 5) ?? "—"}` : "Sunset: —"}
+                          {" · "}
+                          local time
+                        </p>
+                      )}
                     </div>
                   </div>
                   
@@ -355,7 +354,9 @@ export default function App() {
                 <div className="grid grid-cols-2 lg:grid-cols-1 gap-4">
                   <DetailItem icon={Droplets} label="Humidity" value={weather.humidity} unit="%" />
                   <DetailItem icon={Wind} label="Wind Speed" value={weather.windSpeed} unit=" km/h" />
-                  <DetailItem icon={Sun} label="UV Index" value={weather.uvIndex} />
+                  <DetailItem icon={Thermometer} label="Feels Like" value={Math.round(weather.feelsLike)} unit="°C" />
+                  <DetailItem icon={CloudRain} label="Precipitation" value={weather.precipitation.toFixed(1)} unit=" mm" />
+                  <DetailItem icon={Sun} label="Daily Max UV" value={weather.uvIndex} />
                   <DetailItem icon={Eye} label="Visibility" value={weather.visibility} />
                 </div>
               </div>
